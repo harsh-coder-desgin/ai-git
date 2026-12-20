@@ -1,0 +1,32 @@
+[
+  {
+    "id": "",
+    "model": "",
+    "status": "",
+    "time": {
+      "request": "",
+      "response": "",
+      "duration": ""
+    },
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0
+    },
+    "behavior": [
+      {
+        "type": ""
+      },
+      {
+        "type": "",
+        "content": [
+          {
+            "text": "",
+            "type": ""
+          }
+        ]
+      }
+    ],
+    "finalOutput": ""
+  }
+]
