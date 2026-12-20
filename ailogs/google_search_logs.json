@@ -1,0 +1,77 @@
+[
+  {
+    "id": "",
+    "model": "",
+    "status": "",
+    "time": {
+      "request": null,
+      "response": "",
+      "duration": ""
+    },
+    "responseType": "",
+    "input": null,
+    "output": {
+      "text": "",
+      "outputText": ""
+    },
+    "googleSearch": {
+      "queries": [
+        ""
+      ],
+      "suggestions": []
+    },
+    "citations": [
+      {
+        "title": "",
+        "url": "",
+        "startIndex": 0,
+        "endIndex": 0
+      }
+    ],
+    "steps": [
+      {
+        "type": "",
+        "id": null
+      },
+      {
+        "type": "",
+        "id": null
+      },
+      {
+        "type": "",
+        "id": ""
+      },
+      {
+        "type": "",
+        "id": null
+      }
+    ],
+    "otherSteps": [
+      {
+        "type": "",
+        "id": null
+      }
+    ],
+    "usage": {
+      "total_tokens": 0,
+      "total_input_tokens": 0,
+      "input_tokens_by_modality": [
+        {
+          "modality": "",
+          "tokens": 0
+        }
+      ],
+      "total_cached_tokens": 0,
+      "total_output_tokens": 0,
+      "total_tool_use_tokens": 0,
+      "tool_use_tokens_by_modality": [
+        {
+          "modality": "",
+          "tokens": 0
+        }
+      ],
+      "total_thought_tokens": 0,
+      "initial_input_tokens": 0
+    }
+  }
+]

@@ -192,4 +192,275 @@ async function logGenerateContent(response, requestInfo = {}) {
   }
 }
 
-export {logAIResponse ,logGenerateContent};
+async function logGoogleSearch(interaction, requestInfo = {}) {
+  try {
+    const steps = interaction.steps ?? [];
+
+    const searchQueries = [];
+    const searchSuggestions = [];
+    const textResponses = [];
+    const citations = [];
+    const otherSteps = [];
+
+    // Read every step returned by Gemini
+    for (const step of steps) {
+
+      // 1. Google search queries
+      if (step.type === "google_search_call") {
+        searchQueries.push(...(step.arguments?.queries ?? []));
+      }
+
+      // 2. Google search suggestions
+      else if (step.type === "google_search_result") {
+        for (const result of step.result ?? []) {
+          if (result.search_suggestions) {
+            searchSuggestions.push(result.search_suggestions);
+          }
+        }
+      }
+
+      // 3. Gemini's final answer and citations
+      else if (step.type === "model_output") {
+        for (const content of step.content ?? []) {
+
+          if (content.type === "text") {
+            textResponses.push(content.text ?? "");
+
+            for (const annotation of content.annotations ?? []) {
+              if (annotation.type === "url_citation") {
+                citations.push({
+                  title: annotation.title ?? null,
+                  url: annotation.url ?? null,
+                  startIndex: annotation.start_index ?? null,
+                  endIndex: annotation.end_index ?? null,
+                });
+              }
+            }
+          }
+        }
+      }
+
+      // 4. Keep track of other step types too
+      else {
+        otherSteps.push({
+          type: step.type ?? "unknown",
+          id: step.id ?? null,
+        });
+      }
+    }
+
+    // Determine response type
+    let responseType = "other";
+
+    if (searchQueries.length && textResponses.length) {
+      responseType = "google_search_and_text";
+    } else if (searchQueries.length) {
+      responseType = "google_search";
+    } else if (textResponses.length) {
+      responseType = "normal_text";
+    }
+
+    const log = {
+      id: interaction.id ?? null,
+      model: interaction.model ?? requestInfo.model ?? "unknown",
+      status: interaction.status ?? "unknown",
+
+      time: {
+        request: requestInfo.requestTime ?? null,
+        response: getReadableTime(),
+        duration: `${requestInfo.durationMs ?? 0}ms`,
+      },
+
+      responseType,
+
+      input: requestInfo.input ?? null,
+
+      output: {
+        text: textResponses.join("\n"),
+        outputText: interaction.output_text ?? "",
+      },
+
+      googleSearch: {
+        queries: searchQueries,
+        suggestions: searchSuggestions,
+      },
+
+      citations,
+
+      steps: steps.map(step => ({
+        type: step.type ?? "unknown",
+        id: step.id ?? null,
+      })),
+
+      otherSteps,
+
+      // These fields are saved only if the API returns them.
+      usage: interaction.usage ??
+        interaction.usage_metadata ??
+        null,
+    };
+
+    // Create folder
+    const folder = path.join(process.cwd(), "ailogs");
+    await fs.mkdir(folder, { recursive: true });
+
+    const filePath = path.join(folder, "google_search_logs.json");
+
+    // Read existing logs
+    let logs = [];
+
+    try {
+      const data = await fs.readFile(filePath, "utf8");
+      logs = JSON.parse(data);
+
+      if (!Array.isArray(logs)) {
+        throw new Error("Log file must contain a JSON array");
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+
+    // Add new log
+    logs.push(log);
+
+    // Save logs
+    await fs.writeFile(
+      filePath,
+      JSON.stringify(logs, null, 2),
+      "utf8"
+    );
+
+    console.log("Google Search log saved:", filePath);
+
+    return log;
+
+  } catch (error) {
+    console.error("GOOGLE SEARCH LOG ERROR:", error);
+    throw error;
+  }
+}
+
+async function logBackgroundInteraction(
+  interaction,
+  requestInfo = {}
+) {
+  try {
+    const output = interaction.output ?? [];
+
+    // Extract text from output items
+    const textResponses = output
+      .filter(item =>
+        item.type === "message"
+      )
+      .flatMap(item =>
+        (item.content ?? [])
+          .filter(content => content.type === "output_text")
+          .map(content => content.text)
+      );
+
+    // Extract tool calls
+    const toolCalls = output
+      .filter(item =>
+        item.type === "function_call" ||
+        item.type === "google_search_call"
+      )
+      .map(item => ({
+        type: item.type,
+        name: item.name ?? null,
+        arguments: item.arguments ?? null,
+        id: item.id ?? null,
+      }));
+
+    const usage = interaction.usage ?? {};
+
+    let responseType = "other";
+
+    if (textResponses.length && toolCalls.length) {
+      responseType = "tool_and_text";
+    } else if (toolCalls.length) {
+      responseType = "tool_call";
+    } else if (textResponses.length) {
+      responseType = "normal_text";
+    }
+
+    const log = {
+      id: interaction.id ?? null,
+
+      model: interaction.model ?? requestInfo.model ?? "unknown",
+
+      request: {
+        input: requestInfo.input ?? null,
+        background: requestInfo.background ?? true,
+        tools: requestInfo.tools ?? [],
+        systemInstruction: requestInfo.systemInstruction ?? null,
+      },
+
+      time: {
+        request: requestInfo.requestTime ?? null,
+        response: getReadableTime(),
+        duration: `${requestInfo.durationMs ?? 0}ms`,
+      },
+
+      status: interaction.status ?? "unknown",
+
+      responseType,
+
+      tokens: {
+        input: usage.input_tokens ?? 0,
+        output: usage.output_tokens ?? 0,
+        total: usage.total_tokens ?? 0,
+      },
+
+      behavior: {
+        textResponses,
+        toolCalls,
+        finishReason: interaction.finish_reason ?? null,
+      },
+
+      error: interaction.error ?? null,
+
+      // Preserve the complete API response
+      raw: interaction,
+    };
+
+    const folder = path.join(process.cwd(), "ailogs");
+
+    await fs.mkdir(folder, { recursive: true });
+
+    const filePath = path.join(
+      folder,
+      "background_interaction_logs.json"
+    );
+
+    let logs = [];
+
+    try {
+      const data = await fs.readFile(filePath, "utf8");
+      logs = JSON.parse(data);
+
+      if (!Array.isArray(logs)) {
+        throw new Error("Log file must contain an array");
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+
+    logs.push(log);
+
+    await fs.writeFile(
+      filePath,
+      JSON.stringify(logs, null, 2),
+      "utf8"
+    );
+
+    console.log("Background AI log saved:", filePath);
+
+    return log;
+
+  } catch (error) {
+    console.error("BACKGROUND LOG ERROR:", error);
+    throw error;
+  }
+}
+
+export { logAIResponse ,logGenerateContent ,logGoogleSearch,logBackgroundInteraction };
