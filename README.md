@@ -1,0 +1,1 @@
+This is readme this project was logs ai like git
