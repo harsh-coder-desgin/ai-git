@@ -1,0 +1,56 @@
+[
+  {
+    "id": "",
+    "model": "",
+    "request": {
+      "input": null,
+      "background": false,
+      "tools": [],
+      "systemInstruction": null
+    },
+    "time": {
+      "request": null,
+      "response": "",
+      "duration": ""
+    },
+    "status": "",
+    "responseType": "",
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0
+    },
+    "behavior": {
+      "textResponses": [],
+      "toolCalls": [],
+      "finishReason": null
+    },
+    "error": null,
+    "raw": {
+      "id": "",
+      "status": "",
+      "created": "",
+      "updated": "",
+      "service_tier": "",
+      "object": "",
+      "model": "",
+      "sdkHttpResponse": {
+        "headers": {
+          "alt-svc": "",
+          "content-encoding": "",
+          "content-type": "",
+          "date": "",
+          "server": "",
+          "server-timing": "",
+          "transfer-encoding": "",
+          "vary": "",
+          "x-content-type-options": "",
+          "x-frame-options": "",
+          "x-xss-protection": ""
+        },
+        "responseInternal": {}
+      },
+      "steps": []
+    }
+  }
+]
