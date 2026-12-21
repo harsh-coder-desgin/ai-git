@@ -68,6 +68,8 @@ async function logGenerateContent(response, requestInfo = {}) {
         cached: usage.cachedContentTokenCount ?? 0,
       },
 
+      price_count:[await calculateCost(requestInfo.model ?? response.modelVersion ?? "unknown",usage.promptTokenCount,usage.candidatesTokenCount)],
+      
       behavior: {
         finishReason: candidate?.finishReason ?? null,
         textResponses,
@@ -142,6 +144,15 @@ async function logAIResponse(ai_res, requestInfo = {}) {
         output: ai_res.usage?.total_output_tokens ?? 0,
         total: ai_res.usage?.total_tokens ?? 0,
       },
+
+      price_count: [
+        calculateCost({
+          model: requestInfo.model ?? response.modelVersion ?? "unknown",
+          inputTokens: usage.promptTokenCount ?? 0,
+          outputTokens: usage.candidatesTokenCount ?? 0,
+          cachedTokens: usage.cachedContentTokenCount ?? 0
+        })
+      ],
 
       behavior: (ai_res.steps ?? []).map(step => {
         if (step.type === "function_call") {
@@ -223,6 +234,7 @@ async function logAIResponse(ai_res, requestInfo = {}) {
 async function logGoogleSearch(interaction, requestInfo = {}) {
   try {
     const steps = interaction.steps ?? [];
+    const usage = interaction.usage ?? interaction.usage_metadata ?? {};
 
     const searchQueries = [];
     const searchSuggestions = [];
@@ -272,6 +284,19 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
       }
     }
 
+    const model =
+      requestInfo.model ?? interaction.model ?? "unknown";
+
+    // Token usage
+    const inputTokens =
+      usage.total_input_tokens ?? 0;
+
+    const outputTokens =
+      usage.total_output_tokens ?? 0;
+
+    const cachedTokens =
+      usage.total_cached_input_tokens ?? 0;
+
     let responseType = "other";
 
     if (searchQueries.length && textResponses.length) {
@@ -285,10 +310,9 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
     const log = {
       id: interaction.id ?? null,
 
-      // Request information
       request: {
         user_input: requestInfo.user_input ?? null,
-        model: requestInfo.model ?? interaction.model ?? "unknown",
+        model,
         systemprompt: requestInfo.systemprompt ?? null,
         evals: requestInfo.evals ?? false,
         functionall: requestInfo.functionall ?? [],
@@ -309,6 +333,7 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
         outputText: interaction.output_text ?? "",
       },
 
+      // Google Search information
       googleSearch: {
         queries: searchQueries,
         suggestions: searchSuggestions,
@@ -323,10 +348,24 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
 
       otherSteps,
 
-      usage:
-        interaction.usage ??
-        interaction.usage_metadata ??
-        null,
+      // Token information
+      tokens: {
+        input: inputTokens,
+        output: outputTokens,
+        model,
+      },
+
+      // Estimated API cost
+      price_count: [
+        calculateCost({
+          model,
+          inputTokens,
+          outputTokens,
+          cachedTokens,
+        })
+      ],
+
+      usage: interaction.usage ?? interaction.usage_metadata ?? null,
     };
 
     const folder = path.join(process.cwd(), "ailogs");
@@ -395,13 +434,23 @@ async function logBackgroundInteraction(interaction, requestInfo = {}) {
           .map(c => c.text)
       );
 
+    const model =
+      requestInfo.model ?? interaction.model ?? "unknown";
+
+    // Token usage
+    const inputTokens = usage.input_tokens ?? 0;
+    const outputTokens = usage.output_tokens ?? 0;
+
+    const cachedTokens =
+      usage.input_tokens_details?.cached_tokens ?? 0;
+
     const log = {
       id: interaction.id ?? null,
 
       // Request information
       request: {
         user_input: requestInfo.user_input ?? null,
-        model: requestInfo.model ?? interaction.model ?? "unknown",
+        model,
         systemprompt: requestInfo.systemprompt ?? null,
         evals: requestInfo.evals ?? false,
         functionall: requestInfo.functionall ?? [],
@@ -424,11 +473,23 @@ async function logBackgroundInteraction(interaction, requestInfo = {}) {
         durationMs: requestInfo.durationMs ?? null
       },
 
+      // Token information
       tokens: {
-        input: usage.input_tokens ?? 0,
-        output: usage.output_tokens ?? 0,
-        total: usage.total_tokens ?? 0
+        input: inputTokens,
+        output: outputTokens,
+        total: usage.total_tokens ?? inputTokens + outputTokens,
+        model
       },
+
+      // Estimated API cost
+      price_count: [
+        calculateCost({
+          model,
+          inputTokens,
+          outputTokens,
+          cachedTokens
+        })
+      ],
 
       tools: toolCalls,
 
