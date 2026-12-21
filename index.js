@@ -437,4 +437,4 @@ async function logBackgroundInteraction(interaction, requestInfo = {}) {
   }
 }
 
-export {logAIResponse ,logGenerateContent,logGoogleSearch,logBackgroundInteraction};
+export { logAIResponse ,logGenerateContent,logGoogleSearch,logBackgroundInteraction };
