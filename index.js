@@ -15,7 +15,6 @@ function getReadableTime() {
 }
 
 async function logGenerateContent(response, requestInfo = {}) {
-  
   try {
     const candidate = response.candidates?.[0];
     const parts = candidate?.content?.parts ?? [];
@@ -43,8 +42,16 @@ async function logGenerateContent(response, requestInfo = {}) {
     }
 
     const log = {
-      model: response.modelVersion ?? "unknown",
+      // Request information
+      request: {
+        user_input: requestInfo.user_input ?? null,
+        model: requestInfo.model ?? response.modelVersion ?? "unknown",
+        systemprompt: requestInfo.systemprompt ?? null,
+        evals: requestInfo.evals ?? false,
+        functionall: requestInfo.functionall ?? [],
+      },
 
+      // Response information
       time: {
         request: requestInfo.requestTime ?? "Unknown",
         response: getReadableTime(),
@@ -109,86 +116,108 @@ async function logGenerateContent(response, requestInfo = {}) {
 }
 
 async function logAIResponse(ai_res, requestInfo = {}) {
-  const log = {
-    id: ai_res.id,
-    model: ai_res.model,
-    status: ai_res.status,
-
-    time: {
-      request: requestInfo.requestTime ?? "Unknown",
-      response: getReadableTime(),
-      duration: `${requestInfo.durationMs ?? 0}ms`,
-    },
-
-    tokens: {
-      input: ai_res.usage?.total_input_tokens,
-      output: ai_res.usage?.total_output_tokens,
-      total: ai_res.usage?.total_tokens,
-    },
-
-    behavior: (ai_res.steps ?? []).map((step) => {
-      if (step.type === "function_call") {
-        return {
-          type: "function_call",
-          name: step.name,
-          arguments: step.arguments,
-          callId: step.id,
-        };
-      }
-
-      if (step.type === "function_result") {
-        return {
-          type: "function_result",
-          result: step.result,
-        };
-      }
-
-      if (step.type === "model_output") {
-        return {
-          type: "model_output",
-          content: step.content,
-        };
-      }
-
-      return {
-        type: step.type,
-      };
-    }),
-
-    finalOutput: ai_res.output_text,
-  };
-
-  // Create folder
-  const folder = path.join(process.cwd(), "ailogs");
-
-  await fs.mkdir(folder, { recursive: true });
-
-  // JSON file path
-  const filePath = path.join(folder, "funcion_calling.json");
-
-  // Read existing logs
-  let logs = [];
-
   try {
-    const data = await fs.readFile(filePath, "utf8");
-    logs = JSON.parse(data);
-  } catch (error) {
-    if (error.code !== "ENOENT") {
-      throw error;
+    const log = {
+      id: ai_res.id ?? null,
+
+      // Request information
+      request: {
+        user_input: requestInfo.user_input ?? null,
+        model: requestInfo.model ?? ai_res.model ?? "unknown",
+        systemprompt: requestInfo.systemprompt ?? null,
+        evals: requestInfo.evals ?? false,
+        functionall: requestInfo.functionall ?? [],
+      },
+
+      status: ai_res.status ?? "unknown",
+
+      time: {
+        request: requestInfo.requestTime ?? "Unknown",
+        response: getReadableTime(),
+        duration: `${requestInfo.durationMs ?? 0}ms`,
+      },
+
+      tokens: {
+        input: ai_res.usage?.total_input_tokens ?? 0,
+        output: ai_res.usage?.total_output_tokens ?? 0,
+        total: ai_res.usage?.total_tokens ?? 0,
+      },
+
+      behavior: (ai_res.steps ?? []).map(step => {
+        if (step.type === "function_call") {
+          return {
+            type: "function_call",
+            name: step.name,
+            arguments: step.arguments,
+            callId: step.id,
+          };
+        }
+
+        if (step.type === "function_result") {
+          return {
+            type: "function_result",
+            result: step.result,
+          };
+        }
+
+        if (step.type === "model_output") {
+          return {
+            type: "model_output",
+            content: step.content,
+          };
+        }
+
+        return {
+          type: step.type,
+        };
+      }),
+
+      finalOutput: ai_res.output_text ?? null,
+    };
+
+    // Create folder
+    const folder = path.join(process.cwd(), "ailogs");
+
+    await fs.mkdir(folder, { recursive: true });
+
+    // JSON file path
+    const filePath = path.join(
+      folder,
+      "funcion_calling.json"
+    );
+
+    // Read existing logs
+    let logs = [];
+
+    try {
+      const data = await fs.readFile(filePath, "utf8");
+      logs = JSON.parse(data);
+
+      if (!Array.isArray(logs)) {
+        throw new Error("Log file must contain an array");
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
     }
+
+    // Add new log
+    logs.push(log);
+
+    // Save logs
+    await fs.writeFile(
+      filePath,
+      JSON.stringify(logs, null, 2),
+      "utf8"
+    );
+
+    console.log("Function calling log saved:", filePath);
+
+    return log;
+
+  } catch (error) {
+    console.error("FUNCTION CALL LOG ERROR:", error);
+    throw error;
   }
-
-  // Add new log
-  logs.push(log);
-
-  // Save all logs
-  await fs.writeFile(
-    filePath,
-    JSON.stringify(logs, null, 2),
-    "utf8"
-  );
-
-  return log;
 }
 
 async function logGoogleSearch(interaction, requestInfo = {}) {
@@ -201,15 +230,12 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
     const citations = [];
     const otherSteps = [];
 
-    // Read every step returned by Gemini
     for (const step of steps) {
 
-      // 1. Google search queries
       if (step.type === "google_search_call") {
         searchQueries.push(...(step.arguments?.queries ?? []));
       }
 
-      // 2. Google search suggestions
       else if (step.type === "google_search_result") {
         for (const result of step.result ?? []) {
           if (result.search_suggestions) {
@@ -218,7 +244,6 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
         }
       }
 
-      // 3. Gemini's final answer and citations
       else if (step.type === "model_output") {
         for (const content of step.content ?? []) {
 
@@ -239,7 +264,6 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
         }
       }
 
-      // 4. Keep track of other step types too
       else {
         otherSteps.push({
           type: step.type ?? "unknown",
@@ -248,7 +272,6 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
       }
     }
 
-    // Determine response type
     let responseType = "other";
 
     if (searchQueries.length && textResponses.length) {
@@ -261,7 +284,16 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
 
     const log = {
       id: interaction.id ?? null,
-      model: interaction.model ?? requestInfo.model ?? "unknown",
+
+      // Request information
+      request: {
+        user_input: requestInfo.user_input ?? null,
+        model: requestInfo.model ?? interaction.model ?? "unknown",
+        systemprompt: requestInfo.systemprompt ?? null,
+        evals: requestInfo.evals ?? false,
+        functionall: requestInfo.functionall ?? [],
+      },
+
       status: interaction.status ?? "unknown",
 
       time: {
@@ -271,8 +303,6 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
       },
 
       responseType,
-
-      input: requestInfo.input ?? null,
 
       output: {
         text: textResponses.join("\n"),
@@ -293,19 +323,21 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
 
       otherSteps,
 
-      // These fields are saved only if the API returns them.
-      usage: interaction.usage ??
+      usage:
+        interaction.usage ??
         interaction.usage_metadata ??
         null,
     };
 
-    // Create folder
     const folder = path.join(process.cwd(), "ailogs");
+
     await fs.mkdir(folder, { recursive: true });
 
-    const filePath = path.join(folder, "google_search_logs.json");
+    const filePath = path.join(
+      folder,
+      "google_search_logs.json"
+    );
 
-    // Read existing logs
     let logs = [];
 
     try {
@@ -319,10 +351,8 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
       if (error.code !== "ENOENT") throw error;
     }
 
-    // Add new log
     logs.push(log);
 
-    // Save logs
     await fs.writeFile(
       filePath,
       JSON.stringify(logs, null, 2),
@@ -368,7 +398,14 @@ async function logBackgroundInteraction(interaction, requestInfo = {}) {
     const log = {
       id: interaction.id ?? null,
 
-      model: interaction.model ?? requestInfo.model ?? "unknown",
+      // Request information
+      request: {
+        user_input: requestInfo.user_input ?? null,
+        model: requestInfo.model ?? interaction.model ?? "unknown",
+        systemprompt: requestInfo.systemprompt ?? null,
+        evals: requestInfo.evals ?? false,
+        functionall: requestInfo.functionall ?? [],
+      },
 
       status: interaction.status ?? "unknown",
 
@@ -407,14 +444,21 @@ async function logBackgroundInteraction(interaction, requestInfo = {}) {
 
     await fs.mkdir(folder, { recursive: true });
 
-    const filePath = path.join(folder, "background_interaction_logs.json");
+    const filePath = path.join(
+      folder,
+      "background_interaction_logs.json"
+    );
 
     let logs = [];
 
     try {
-      logs = JSON.parse(await fs.readFile(filePath, "utf8"));
+      logs = JSON.parse(
+        await fs.readFile(filePath, "utf8")
+      );
 
-      if (!Array.isArray(logs)) logs = [];
+      if (!Array.isArray(logs)) {
+        throw new Error("Log file must contain an array");
+      }
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
@@ -432,9 +476,9 @@ async function logBackgroundInteraction(interaction, requestInfo = {}) {
     return log;
 
   } catch (error) {
-    console.error("AI LOG ERROR:", error.message);
+    console.error("AI BACKGROUND LOG ERROR:", error.message);
     return null;
   }
 }
 
-export { logAIResponse ,logGenerateContent,logGoogleSearch,logBackgroundInteraction };
+export {logAIResponse ,logGenerateContent,logGoogleSearch,logBackgroundInteraction};
