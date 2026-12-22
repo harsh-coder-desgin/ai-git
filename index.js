@@ -68,8 +68,8 @@ async function logGenerateContent(response, requestInfo = {}) {
         cached: usage.cachedContentTokenCount ?? 0,
       },
 
-      price_count:[await calculateCost(requestInfo.model ?? response.modelVersion ?? "unknown",usage.promptTokenCount,usage.candidatesTokenCount)],
-      
+      price_count: [await calculateCost(requestInfo.model ?? response.modelVersion ?? "unknown", usage.promptTokenCount, usage.candidatesTokenCount)],
+
       behavior: {
         finishReason: candidate?.finishReason ?? null,
         textResponses,
@@ -236,6 +236,28 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
     const steps = interaction.steps ?? [];
     const usage = interaction.usage ?? interaction.usage_metadata ?? {};
 
+    const output = interaction.output ?? [];
+    const searchQueries2 = output.filter(
+      item => item.type === "google_search_call"
+    ).length;
+
+    const tokenCost = calculateCost({
+      model,
+      inputTokens,
+      outputTokens,
+      cachedTokens
+    });
+
+    const searchCost = calculateSearchCost({
+      model,
+      searchQueries2,
+      groundedPrompts: searchQueries2 > 0 ? 1 : 0
+    });
+
+    const totalCost =
+      (tokenCost.available ? tokenCost.totalCost : 0) +
+      (searchCost.available ? searchCost.searchCost : 0);
+
     const searchQueries = [];
     const searchSuggestions = [];
     const textResponses = [];
@@ -356,14 +378,11 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
       },
 
       // Estimated API cost
-      price_count: [
-        calculateCost({
-          model,
-          inputTokens,
-          outputTokens,
-          cachedTokens,
-        })
-      ],
+      price_count: [tokenCost],
+
+      searchCost: [searchCost],
+
+      total_cost: totalCost,
 
       usage: interaction.usage ?? interaction.usage_metadata ?? null,
     };
@@ -542,4 +561,4 @@ async function logBackgroundInteraction(interaction, requestInfo = {}) {
   }
 }
 
-export {logAIResponse ,logGenerateContent,logGoogleSearch,logBackgroundInteraction};
+export { logAIResponse, logGenerateContent, logGoogleSearch, logBackgroundInteraction };
