@@ -1,7 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
-import { calculateCost ,calculateSearchCost } from "./usage-tracking/count_price.js";
-import calculateFreeLimit  from "./usage-tracking/rate_limit.js"
+import { calculateCost ,calculateSearchCost } from "./price_count";
+import { calculateFreeLimit, calculateFreeSearchLimit}  from "./calculateFreeLimit.js"
 
 function getReadableTime() {
   return new Date().toLocaleString("en-IN", {
@@ -274,11 +274,11 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
       item => item.type === "google_search_call"
     ).length;
 
-    const searchCost = calculateSearchCost({
-      model,
-      searchQueries2,
-      groundedPrompts: searchQueries2 > 0 ? 1 : 0
-    });
+    // const searchCost = calculateSearchCost({
+    //   model,
+    //   searchQueries2,
+    //   groundedPrompts: searchQueries2 > 0 ? 1 : 0
+    // });
 
     const totalCost =
       (tokenCost.available ? tokenCost.totalCost : 0) +
@@ -404,32 +404,47 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
       },
 
       // Estimated API cost
-      price_count: [tokenCost],
+      // price_count: [tokenCost],
 
-      searchCost: [searchCost],
+      // searchCost: [searchCost],
 
       total_cost: totalCost,
-
-    ...(requestInfo.mode === "free"
-  ? {
-      free_model: [
-        calculateFreeLimit({
-          model: requestInfo.model ?? response.modelVersion ?? "unknown",
-          inputTokens: usage.promptTokenCount,
-          outputTokens: usage.candidatesTokenCount,
-          cachedTokens: usage.cachedContentTokenCount
-        })
-      ]
-    }
-  : {
-      price_count: [
-        calculateCost(
-          requestInfo.model ?? response.modelVersion ?? "unknown",
-          usage.promptTokenCount,
-          usage.candidatesTokenCount
-        )
-      ]
-    }),
+  
+  ...(requestInfo.mode === "free"
+    ? {
+        free_model: [
+          calculateFreeLimit({
+            model,
+            inputTokens,
+            outputTokens,
+            cachedTokens
+          })
+        ],
+        free_search: [
+          calculateFreeSearchLimit({
+            model,
+            searchQueries: searchQueries2,
+            groundedPrompts: searchQueries2 > 0 ? 1 : 0
+          })
+        ]
+      }
+    : {
+        price_count: [
+          calculateCost({
+            model,
+            inputTokens,
+            outputTokens,
+            cachedTokens
+          })
+        ],
+        search_cost: [
+          calculateSearchCost({
+            model,
+            searchQueries: searchQueries2,
+            groundedPrompts: searchQueries2 > 0 ? 1 : 0
+          })
+        ]
+      }),
 
       usage: interaction.usage ?? interaction.usage_metadata ?? null,
     };

@@ -1,6 +1,6 @@
-import { FREE_MODEL_LIMITS } from "./free_gemini.js";
+import { FREE_MODEL_LIMITS } from "./FREE_MODEL_LIMITS.js";
 
-export function calculateFreeLimit({
+function calculateFreeLimit({
   model,
   inputTokens = 0,
   outputTokens = 0,
@@ -50,3 +50,25 @@ export function calculateFreeLimit({
     currency: "USD"
   };
 }
+
+function calculateFreeSearchLimit({
+  model,
+  searchQueries = 0,
+  groundedPrompts = 0
+}) {
+  return {
+    available: true,
+    model,
+    searchUsage: {
+      searchQueries,
+      groundedPrompts
+    },
+    cost: 0,
+    currency: "USD"
+  };
+}
+
+export {
+  calculateFreeLimit,
+  calculateFreeSearchLimit
+};
