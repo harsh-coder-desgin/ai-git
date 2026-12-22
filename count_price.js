@@ -1,49 +1,4 @@
-const MODEL_PRICES = {
-  // Gemini 2.5
-  "gemini-2.5-flash": {
-    inputPerMillion: 0.30,
-    outputPerMillion: 2.50,
-    cachedInputPerMillion: 0.03,
-    searchPer1000: 35,
-    searchBillingUnit: "grounded_prompt"
-  },
-
-  "gemini-2.5-flash-lite": {
-    inputPerMillion: 0.10,
-    outputPerMillion: 0.40,
-    cachedInputPerMillion: 0.01,
-    searchPer1000: 35,
-    searchBillingUnit: "grounded_prompt"
-  },
-
-  // Gemini 3.5
-  "gemini-3.5-flash-lite": {
-    inputPerMillion: 0.30,
-    outputPerMillion: 2.50,
-    cachedInputPerMillion: 0.03,
-    searchPer1000: 14,
-    searchBillingUnit: "search_query"
-  },
-
-  // Gemini 3.1
-  "gemini-3.1-flash-lite": {
-    inputPerMillion: 0.25,
-    outputPerMillion: 1.50,
-    cachedInputPerMillion: 0.025,
-    searchPer1000: 14,
-    searchBillingUnit: "search_query"
-  },
-
-  // Gemini 3
-  "gemini-3-flash-preview": {
-    inputPerMillion: 0.50,
-    outputPerMillion: 3.00,
-    cachedInputPerMillion: 0.05,
-    searchPer1000: 14,
-    searchBillingUnit: "search_query"
-  }
-};
-
+import { MODEL_PRICES } from "./MODEL_PRICES.js";
 
 // Calculate token cost
 function calculateCost({
@@ -67,16 +22,13 @@ function calculateCost({
   );
 
   const inputCost =
-    (normalInputTokens / 1_000_000) *
-    price.inputPerMillion;
+    (normalInputTokens / 1_000_000) * price.inputPerMillion;
 
   const cachedCost =
-    (cachedTokens / 1_000_000) *
-    price.cachedInputPerMillion;
+    (cachedTokens / 1_000_000) * price.cachedInputPerMillion;
 
   const outputCost =
-    (outputTokens / 1_000_000) *
-    price.outputPerMillion;
+    (outputTokens / 1_000_000) * price.outputPerMillion;
 
   return {
     available: true,
@@ -87,6 +39,8 @@ function calculateCost({
     totalCost: inputCost + cachedCost + outputCost
   };
 }
+
+export { calculateCost };
 
 // Calculate Google Search cost
 function calculateSearchCost({
