@@ -1,6 +1,9 @@
 import fs from "fs/promises";
 import path from "path";
+import { calculateCost ,calculateSearchCost } from "./count_price.js";
+import calculateFreeLimit  from "./rate_limit.js"
 
+// add parameter of model="paid"
 function getReadableTime() {
   return new Date().toLocaleString("en-IN", {
     day: "2-digit",
@@ -68,7 +71,26 @@ async function logGenerateContent(response, requestInfo = {}) {
         cached: usage.cachedContentTokenCount ?? 0,
       },
 
-      price_count: [await calculateCost(requestInfo.model ?? response.modelVersion ?? "unknown", usage.promptTokenCount, usage.candidatesTokenCount)],
+      ...(requestInfo.mode === "free"
+  ? {
+      free_model: [
+        calculateFreeLimit({
+          model: requestInfo.model ?? response.modelVersion ?? "unknown",
+          inputTokens: usage.promptTokenCount,
+          outputTokens: usage.candidatesTokenCount,
+          cachedTokens: usage.cachedContentTokenCount
+        })
+      ]
+    }
+  : {
+      price_count: [
+        calculateCost(
+          requestInfo.model ?? response.modelVersion ?? "unknown",
+          usage.promptTokenCount,
+          usage.candidatesTokenCount
+        )
+      ]
+    }),
 
       behavior: {
         finishReason: candidate?.finishReason ?? null,
@@ -145,14 +167,26 @@ async function logAIResponse(ai_res, requestInfo = {}) {
         total: ai_res.usage?.total_tokens ?? 0,
       },
 
-      price_count: [
-        calculateCost({
+    ...(requestInfo.mode === "free"
+  ? {
+      free_model: [
+        calculateFreeLimit({
           model: requestInfo.model ?? response.modelVersion ?? "unknown",
-          inputTokens: usage.promptTokenCount ?? 0,
-          outputTokens: usage.candidatesTokenCount ?? 0,
-          cachedTokens: usage.cachedContentTokenCount ?? 0
+          inputTokens: usage.promptTokenCount,
+          outputTokens: usage.candidatesTokenCount,
+          cachedTokens: usage.cachedContentTokenCount
         })
-      ],
+      ]
+    }
+  : {
+      price_count: [
+        calculateCost(
+          requestInfo.model ?? response.modelVersion ?? "unknown",
+          usage.promptTokenCount,
+          usage.candidatesTokenCount
+        )
+      ]
+    }),
 
       behavior: (ai_res.steps ?? []).map(step => {
         if (step.type === "function_call") {
@@ -240,13 +274,6 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
     const searchQueries2 = output.filter(
       item => item.type === "google_search_call"
     ).length;
-
-    const tokenCost = calculateCost({
-      model,
-      inputTokens,
-      outputTokens,
-      cachedTokens
-    });
 
     const searchCost = calculateSearchCost({
       model,
@@ -384,6 +411,27 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
 
       total_cost: totalCost,
 
+    ...(requestInfo.mode === "free"
+  ? {
+      free_model: [
+        calculateFreeLimit({
+          model: requestInfo.model ?? response.modelVersion ?? "unknown",
+          inputTokens: usage.promptTokenCount,
+          outputTokens: usage.candidatesTokenCount,
+          cachedTokens: usage.cachedContentTokenCount
+        })
+      ]
+    }
+  : {
+      price_count: [
+        calculateCost(
+          requestInfo.model ?? response.modelVersion ?? "unknown",
+          usage.promptTokenCount,
+          usage.candidatesTokenCount
+        )
+      ]
+    }),
+
       usage: interaction.usage ?? interaction.usage_metadata ?? null,
     };
 
@@ -501,15 +549,26 @@ async function logBackgroundInteraction(interaction, requestInfo = {}) {
       },
 
       // Estimated API cost
-      price_count: [
-        calculateCost({
-          model,
-          inputTokens,
-          outputTokens,
-          cachedTokens
+    ...(requestInfo.mode === "free"
+  ? {
+      free_model: [
+        calculateFreeLimit({
+          model: requestInfo.model ?? response.modelVersion ?? "unknown",
+          inputTokens: usage.promptTokenCount,
+          outputTokens: usage.candidatesTokenCount,
+          cachedTokens: usage.cachedContentTokenCount
         })
-      ],
-
+      ]
+    }
+  : {
+      price_count: [
+        calculateCost(
+          requestInfo.model ?? response.modelVersion ?? "unknown",
+          usage.promptTokenCount,
+          usage.candidatesTokenCount
+        )
+      ]
+    }),
       tools: toolCalls,
 
       response: {

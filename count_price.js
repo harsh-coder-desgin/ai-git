@@ -40,8 +40,6 @@ function calculateCost({
   };
 }
 
-export { calculateCost };
-
 // Calculate Google Search cost
 function calculateSearchCost({
   model,
