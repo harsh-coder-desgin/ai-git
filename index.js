@@ -1,9 +1,8 @@
 import fs from "fs/promises";
 import path from "path";
-import { calculateCost ,calculateSearchCost } from "./count_price.js";
-import calculateFreeLimit  from "./rate_limit.js"
+import { calculateCost ,calculateSearchCost } from "./usage-tracking/count_price.js";
+import calculateFreeLimit  from "./usage-tracking/rate_limit.js"
 
-// add parameter of model="paid"
 function getReadableTime() {
   return new Date().toLocaleString("en-IN", {
     day: "2-digit",
