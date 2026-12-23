@@ -1,4 +1,4 @@
-import { FREE_MODEL_LIMITS } from "./FREE_MODEL_LIMITS.js";
+import { FREE_MODEL_LIMITS } from "../models/free_gemini.js";
 
 function calculateFreeLimit({
   model,

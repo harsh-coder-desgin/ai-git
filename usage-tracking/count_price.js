@@ -1,4 +1,4 @@
-import { MODEL_PRICES } from "./MODEL_PRICES.js";
+import { MODEL_PRICES } from "../models/gemini.js";
 
 // Calculate token cost
 function calculateCost({
@@ -16,10 +16,7 @@ function calculateCost({
     };
   }
 
-  const normalInputTokens = Math.max(
-    0,
-    inputTokens - cachedTokens
-  );
+  const normalInputTokens = Math.max(0, inputTokens - cachedTokens);
 
   const inputCost =
     (normalInputTokens / 1_000_000) * price.inputPerMillion;
@@ -30,13 +27,16 @@ function calculateCost({
   const outputCost =
     (outputTokens / 1_000_000) * price.outputPerMillion;
 
+  const totalCost = inputCost + cachedCost + outputCost;
+
   return {
     available: true,
     currency: "USD",
-    inputCost,
-    cachedCost,
-    outputCost,
-    totalCost: inputCost + cachedCost + outputCost
+
+    inputCost: `$${inputCost.toFixed(8)}`,
+    cachedCost: `$${cachedCost.toFixed(8)}`,
+    outputCost: `$${outputCost.toFixed(8)}`,
+    totalCost: `$${totalCost.toFixed(8)}`
   };
 }
 
@@ -48,7 +48,7 @@ function calculateSearchCost({
 }) {
   const price = MODEL_PRICES[model];
 
-  if (!price) {
+  if (!price || price.searchPer1000 == null) {
     return {
       available: false,
       message: "Search pricing not configured"
@@ -60,8 +60,7 @@ function calculateSearchCost({
       ? searchQueries
       : groundedPrompts;
 
-  const searchCost =
-    (count / 1000) * price.searchPer1000;
+  const searchCost = (count / 1000) * price.searchPer1000;
 
   return {
     available: true,
@@ -70,7 +69,7 @@ function calculateSearchCost({
     searchQueries,
     groundedPrompts,
     billableCount: count,
-    searchCost
+    searchCost: `$${searchCost.toFixed(8)}`
   };
 }
 

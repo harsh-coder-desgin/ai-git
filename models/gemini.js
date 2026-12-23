@@ -1,5 +1,14 @@
+
 export const MODEL_PRICES = {
+  // Gemini 3 Flash models
+
   "gemini-3.8-flash": {
+    inputPerMillion: 0.75,
+    outputPerMillion: 3.75,
+    cachedInputPerMillion: 0.075
+  },
+
+  "gemini-3.7-flash": {
     inputPerMillion: 0.75,
     outputPerMillion: 3.75,
     cachedInputPerMillion: 0.075
@@ -9,6 +18,12 @@ export const MODEL_PRICES = {
     inputPerMillion: 0.75,
     outputPerMillion: 3.75,
     cachedInputPerMillion: 0.075
+  },
+
+  "gemini-3.5-flash": {
+    inputPerMillion: 1.50,
+    outputPerMillion: 9.00,
+    cachedInputPerMillion: 0.15
   },
 
   "gemini-3.5-flash-lite": {
@@ -23,6 +38,8 @@ export const MODEL_PRICES = {
     cachedInputPerMillion: 0.025
   },
 
+  // Gemini 3 Pro models
+
   "gemini-3.1-pro-preview": {
     inputPerMillion: 2.00,
     outputPerMillion: 12.00,
@@ -34,6 +51,8 @@ export const MODEL_PRICES = {
     outputPerMillion: 3.00,
     cachedInputPerMillion: 0.05
   },
+
+  // Gemini 4 models
 
   "gemini-4-neon": {
     inputPerMillion: 3.00,
@@ -47,44 +66,29 @@ export const MODEL_PRICES = {
     cachedInputPerMillion: 0.20
   },
 
-  "gemini-helium": {
-    inputPerMillion: 1.50,
-    outputPerMillion: 7.50,
-    cachedInputPerMillion: 0.075
-  },
-
   "gemini-4-hydrogen": {
     inputPerMillion: 1.50,
     outputPerMillion: 7.50,
     cachedInputPerMillion: 0.075
   },
 
-  "gemini-4-argon": {
-    inputPerMillion: 4.00,
-    outputPerMillion: 20.00,
-    cachedInputPerMillion: 0.20
-  },
-
-  "gemini-3.5-flash": {
+  "gemini-helium": {
     inputPerMillion: 1.50,
-    outputPerMillion: 9.00,
-    cachedInputPerMillion: 0.15
-  },
-
-  "gemini-3.7-flash": {
-    inputPerMillion: 0.75,
-    outputPerMillion: 3.75,
+    outputPerMillion: 7.50,
     cachedInputPerMillion: 0.075
   },
 
-  // Audio models: pricing not verified
-  "gemini-4-live": {
+  // Audio / TTS models
+  // Token pricing not configured.
+  // Audio billing needs separate handling.
+
+  "gemini-3.8-flash-tts": {
     inputPerMillion: null,
     outputPerMillion: null,
     cachedInputPerMillion: null
   },
 
-  "gemini-3.8-live": {
+  "gemini-3.8-flash-lite-tts": {
     inputPerMillion: null,
     outputPerMillion: null,
     cachedInputPerMillion: null

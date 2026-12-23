@@ -2,7 +2,6 @@ import fs from "fs/promises";
 import path from "path";
 import { calculateCost ,calculateSearchCost } from "./price_count";
 import { calculateFreeLimit, calculateFreeSearchLimit}  from "./calculateFreeLimit.js"
-
 function getReadableTime() {
   return new Date().toLocaleString("en-IN", {
     day: "2-digit",
@@ -73,7 +72,7 @@ async function logGenerateContent(response, requestInfo = {}) {
       ...(requestInfo.mode === "free"
   ? {
       free_model: [
-        calculateFreeLimit({
+        await calculateFreeLimit({
           model: requestInfo.model ?? response.modelVersion ?? "unknown",
           inputTokens: usage.promptTokenCount,
           outputTokens: usage.candidatesTokenCount,
@@ -83,11 +82,12 @@ async function logGenerateContent(response, requestInfo = {}) {
     }
   : {
       price_count: [
-        calculateCost(
-          requestInfo.model ?? response.modelVersion ?? "unknown",
-          usage.promptTokenCount,
-          usage.candidatesTokenCount
-        )
+        await calculateCost({
+          model:requestInfo.model ?? response.modelVersion ?? "unknown",
+          inputTokens:usage.promptTokenCount,
+          outputTokens:usage.candidatesTokenCount,
+          cachedTokens:usage.cachedContentTokenCount
+        })
       ]
     }),
 
@@ -98,28 +98,38 @@ async function logGenerateContent(response, requestInfo = {}) {
       },
     };
 
-    const folder = path.join(process.cwd(), "ailogs");
+   
+    const folder = path.join(
+      process.cwd(),
+      "ailogs",
+      requestInfo?.name || "new ai-tool"
+    );
 
     await fs.mkdir(folder, { recursive: true });
 
     const filePath = path.join(
       folder,
-      "generate_content_logs.json"
+      `${requestInfo?.name}.json` || "generate_content_logs.json"
     );
 
     let logs = [];
 
-    try {
-      const data = await fs.readFile(filePath, "utf8");
-      logs = JSON.parse(data);
+   try {
+  const data = await fs.readFile(filePath, "utf8");
 
-      if (!Array.isArray(logs)) {
-        throw new Error("Existing log file must contain a JSON array");
-      }
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-    }
+  if (data.trim().length === 0) {
+    logs = [];
+  } else {
+    logs = JSON.parse(data);
+  }
 
+  if (!Array.isArray(logs)) {
+    throw new Error("Existing log file must contain a JSON array");
+  }
+
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
     logs.push(log);
 
     await fs.writeFile(
@@ -127,8 +137,6 @@ async function logGenerateContent(response, requestInfo = {}) {
       JSON.stringify(logs, null, 2),
       "utf8"
     );
-
-    console.log("AI log saved:", filePath);
 
     return log;
 
@@ -220,17 +228,20 @@ async function logAIResponse(ai_res, requestInfo = {}) {
     };
 
     // Create folder
-    const folder = path.join(process.cwd(), "ailogs");
+  
+    const folder = path.join(
+      process.cwd(),
+      "ailogs",
+      name
+    );
 
     await fs.mkdir(folder, { recursive: true });
 
-    // JSON file path
     const filePath = path.join(
       folder,
-      "funcion_calling.json"
+      "generate_content_logs.json"
     );
 
-    // Read existing logs
     let logs = [];
 
     try {
@@ -238,16 +249,14 @@ async function logAIResponse(ai_res, requestInfo = {}) {
       logs = JSON.parse(data);
 
       if (!Array.isArray(logs)) {
-        throw new Error("Log file must contain an array");
+        throw new Error("Existing log file must contain a JSON array");
       }
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
 
-    // Add new log
     logs.push(log);
 
-    // Save logs
     await fs.writeFile(
       filePath,
       JSON.stringify(logs, null, 2),
@@ -449,13 +458,18 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
       usage: interaction.usage ?? interaction.usage_metadata ?? null,
     };
 
-    const folder = path.join(process.cwd(), "ailogs");
+
+    const folder = path.join(
+      process.cwd(),
+      "ailogs",
+      name
+    );
 
     await fs.mkdir(folder, { recursive: true });
 
     const filePath = path.join(
       folder,
-      "google_search_logs.json"
+      "generate_content_logs.json"
     );
 
     let logs = [];
@@ -465,7 +479,7 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
       logs = JSON.parse(data);
 
       if (!Array.isArray(logs)) {
-        throw new Error("Log file must contain a JSON array");
+        throw new Error("Existing log file must contain a JSON array");
       }
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
@@ -478,6 +492,7 @@ async function logGoogleSearch(interaction, requestInfo = {}) {
       JSON.stringify(logs, null, 2),
       "utf8"
     );
+
 
     console.log("Google Search log saved:", filePath);
 
@@ -593,24 +608,28 @@ async function logBackgroundInteraction(interaction, requestInfo = {}) {
       error: interaction.error ?? null
     };
 
-    const folder = path.join(process.cwd(), "ailogs");
+ 
+    const folder = path.join(
+      process.cwd(),
+      "ailogs",
+      name
+    );
 
     await fs.mkdir(folder, { recursive: true });
 
     const filePath = path.join(
       folder,
-      "background_interaction_logs.json"
+      "generate_content_logs.json"
     );
 
     let logs = [];
 
     try {
-      logs = JSON.parse(
-        await fs.readFile(filePath, "utf8")
-      );
+      const data = await fs.readFile(filePath, "utf8");
+      logs = JSON.parse(data);
 
       if (!Array.isArray(logs)) {
-        throw new Error("Log file must contain an array");
+        throw new Error("Existing log file must contain a JSON array");
       }
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
