@@ -1,42 +1,22 @@
-import fs from "fs"
-import path from "path"
+import logAI from "./log.js"
 
-const BASE_DIR = path.join(process.cwd(), ".ai-git");
+async function main() {
+  const query = "Make my todo list for today";
 
-const defaultFiles = {
-  "ai-res.json": {
-    success: true,
-    type: "commit",
-    data: {
-      title: "feat: add initial project setup",
-      description: "Create the .ai-git folder with default config and demo response.",
-      changes: [
-        { file: "index.js", status: "added" },
-      ],
-      suggestions: ["Add your API key to an environment variable, not to this folder."],
-    },
-    createdAt: new Date().toISOString(),
-  },
-};
+  // Dummy response
+  const response = {
+    candidates: [{ content: { role: "model", parts: [{ text: "1. Buy milk\n2. Finish report" }] } }],
+  };
 
-function init() {
-  fs.mkdirSync(BASE_DIR, { recursive: true });
+  await logAI(response, {
+    type: "generate_content",
+    model: "gemini-3.5-flash",
+    name: "aitodo",
+    user_input: query,
+    mode: "paid",
+  });
 
-  const filePath = path.join(BASE_DIR, "ai-res.json");
-  const content = JSON.stringify(defaultFiles["ai-res.json"], null, 2) + "\n";
-
-  try {
-    fs.writeFileSync(filePath, content, { flag: "wx" });
-    console.log(`Created: ${path.relative(process.cwd(), filePath)}`);
-  } catch (err) {
-    if (err.code !== "EEXIST") throw err;
-    console.log(`Skipped (already exists): ${path.relative(process.cwd(), filePath)}`);
-  }
+  console.log("File was created in the ailogs folder and in ther folder 'aitodo' name there file was created");
 }
 
-try {
-  init();
-} catch (err) {
-  console.error("Setup failed:", err.message);
-  process.exit(1);
-}
+main().catch((err) => console.error("Logging failed:", err.message));
