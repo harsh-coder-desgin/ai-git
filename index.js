@@ -1,4 +1,4 @@
-import logAI from "./log.js"
+import { logAI } from "./log.js"
 
 async function main() {
   const query = "Hi how are you today";
