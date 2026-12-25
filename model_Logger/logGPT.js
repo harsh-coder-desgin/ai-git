@@ -1,0 +1,40 @@
+export async function logGPT(res, requestedModel) {
+  const u = res.usage ?? {};
+  const items = res.output ?? [];
+  const parts = items.filter(i => i.type === "message").flatMap(i => i.content ?? []);
+  const searches = items.filter(i => i.type === "web_search_call");
+
+  const output = [
+    ...parts.map(p => ({ type: p.type, value: p.text ?? p.refusal ?? null })),
+    ...items.filter(i => i.type === "image_generation_call")
+      .map(() => ({ type: "image", file: null })),
+  ];
+
+  const links = parts.flatMap(p => p.annotations ?? []).filter(a => a.url)
+    .map(a => ({ title: a.title, url: a.url }));
+
+  const log = {
+    time: new Date().toISOString(),
+    provider: "openai",
+    id: res.id ?? null,
+    model: res.model ?? requestedModel,
+    status: res.status ?? null,
+    error: res.error ?? res.incomplete_details?.reason ?? null,
+    tokens: {
+      input: u.input_tokens ?? null,
+      output: u.output_tokens ?? null,
+      thinking: u.output_tokens_details?.reasoning_tokens ?? null,
+      cached: u.input_tokens_details?.cached_tokens ?? null,
+      total: u.total_tokens ?? null,
+    },
+    outputTypes: [...new Set(output.map(o => o.type))],
+    output,
+    searchQueries: searches.flatMap(s => s.action?.queries ?? s.action?.query ?? []),
+    sources: [...new Map(links.map(l => [l.url, l])).values()],
+    toolCalls: items.filter(i => i.type === "function_call")
+      .map(i => ({ name: i.name, args: i.arguments })),
+    stepTypes: items.map(i => i.type),
+  };
+
+  return log;
+}

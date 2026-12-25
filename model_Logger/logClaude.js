@@ -1,0 +1,41 @@
+export async function logClaude(res, requestedModel) {
+  const u = res.usage ?? {};
+  const blocks = res.content ?? [];
+  const texts = blocks.filter(b => b.type === "text");
+
+  const total = res.usage
+    ? (u.input_tokens ?? 0) + (u.output_tokens ?? 0) +
+      (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)
+    : null;
+
+  const links = texts.flatMap(b => b.citations ?? []).filter(c => c.url)
+    .map(c => ({ title: c.title, url: c.url }));
+
+  const log = {
+    time: new Date().toISOString(),
+    provider: "anthropic",
+    id: res.id ?? null,
+    model: res.model ?? requestedModel,
+    status: res.stop_reason ?? res.status ?? null,
+    error: res.error ?? null,
+    tokens: {
+      input: u.input_tokens ?? null,
+      output: u.output_tokens ?? null,
+      thinking: u.output_tokens_details?.thinking_tokens ?? null,
+      cached: u.cache_read_input_tokens ?? null,
+      cacheWrite: u.cache_creation_input_tokens ?? null,
+      total,
+    },
+    outputTypes: [...new Set(texts.map(b => b.type))],
+    output: texts.map(b => ({ type: "text", value: b.text })),
+    searchQueries: blocks
+      .filter(b => b.type === "server_tool_use" && b.name === "web_search")
+      .map(b => b.input?.query),
+    sources: [...new Map(links.map(l => [l.url, l])).values()],
+    toolCalls: blocks.filter(b => b.type === "tool_use")
+      .map(b => ({ name: b.name, args: b.input })),
+    stepTypes: blocks.map(b => b.type),
+  };
+
+  return log;
+}
