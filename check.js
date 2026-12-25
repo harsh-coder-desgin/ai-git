@@ -15,6 +15,67 @@ function getReadableTime() {
   });
 }
 
+async function all_res(res, requestedModel) {
+const u = res.usage ?? res.usageMetadata ?? {};
+  const steps = res.steps ?? [];
+  const cands = res.candidates ?? [];
+  const parts = res.steps
+    ? steps.filter(s => s.type === "model_output").flatMap(s => s.content ?? [])
+    : cands.flatMap(c => c.content?.parts ?? []);
+  const grounding = cands.map(c => c.groundingMetadata ?? {});
+
+  const output = parts.filter(p => !p.thought).map(p => {
+    if (p.text !== undefined) return { type: "text", value: p.text };
+    const data = p.data ?? p.inlineData?.data;
+    const mime = p.mime_type ?? p.inlineData?.mimeType;
+    if (data) return { type: mime ?? p.type, file: null };
+    const uri = p.uri ?? p.fileData?.fileUri;
+    if (uri) return { type: p.type ?? "file", uri };
+    return { type: "other", value: p };
+  });
+
+  const searchQueries = [
+    ...steps.filter(s => s.type === "google_search_call")
+      .flatMap(s => s.arguments?.queries ?? []),
+    ...grounding.flatMap(g => g.webSearchQueries ?? []),
+  ];
+
+  const links = [
+    ...parts.flatMap(p => p.annotations ?? []).filter(a => a.url)
+      .map(a => ({ title: a.title, url: a.url })),
+    ...grounding.flatMap(g => g.groundingChunks ?? []).filter(c => c.web)
+      .map(c => ({ title: c.web.title, url: c.web.uri })),
+  ];
+
+  const toolCalls = [
+    ...steps.filter(s => s.type === "function_call")
+      .map(s => ({ name: s.name, args: s.arguments })),
+    ...parts.filter(p => p.functionCall)
+      .map(p => ({ name: p.functionCall.name, args: p.functionCall.args })),
+  ];
+
+  return {
+    time: new Date().toISOString(),
+    id: res.id ?? res.responseId ?? null,
+    model: res.model ?? res.modelVersion ?? requestedModel,
+    status: res.status ?? cands[0]?.finishReason ?? null,
+    error: res.error ?? res.promptFeedback?.blockReason ?? null,
+    tokens: {
+      input: u.total_input_tokens ?? u.promptTokenCount ?? null,
+      output: u.total_output_tokens ?? u.candidatesTokenCount ?? null,
+      thinking: u.total_thought_tokens ?? u.thoughtsTokenCount ?? null,
+      cached: u.total_cached_tokens ?? u.cachedContentTokenCount ?? null,
+      toolUse: u.total_tool_use_tokens ?? u.toolUsePromptTokenCount ?? null,
+      total: u.total_tokens ?? u.totalTokenCount ?? null,
+    },
+    outputTypes: [...new Set(output.map(o => o.type))],
+    output,
+    searchQueries,
+    sources: [...new Map(links.map(l => [l.url, l])).values()],
+    toolCalls,
+  };
+}
+
 async function logGenerateContent(response, requestInfo = {}) {
   try {
     const candidate = response.candidates?.[0];
@@ -539,4 +600,4 @@ async function logBackgroundInteraction(interaction, requestInfo = {}) {
   }
 }
 
-export { logAIResponse, logGenerateContent, logGoogleSearch, logBackgroundInteraction };
+export { logAIResponse, logGenerateContent, logGoogleSearch, logBackgroundInteraction ,all_res};
