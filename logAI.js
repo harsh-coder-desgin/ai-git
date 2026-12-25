@@ -1,39 +1,16 @@
-import { logAIResponse ,logGenerateContent,logGoogleSearch,logBackgroundInteraction } from "./check.js"
+import { logGPT } from "./model_Logger/logGPT.js";
+import { logClaude } from "./model_Logger/logClaude.js";
+import { logGemini } from "./model_Logger/logGemini.js";
 
-async function logAI(response, requestInfo = {}) {
-  try {
-    if (!response) {
-      throw new Error("AI response is missing");
-    }
+const loggers = { gpt: logGPT, claude: logClaude, gemini: logGemini };
 
-    const type = requestInfo?.type;
-
-    const loggers = {
-      background: logBackgroundInteraction,
-      function_call: logAIResponse,
-      google_search: logGoogleSearch,
-      generate_content: logGenerateContent
-    };
-
-    if (!type) {
-      throw new Error("Logger type is required");
-    }
-
-    const logger = loggers[type];
-
-    if (!logger) {
-      throw new Error(`Invalid logger type: ${type}`);
-    }
-
-    return await logger(response, requestInfo);
-
-  } catch (error) {
-    console.error("AI LOGGER ERROR:", error.message);
-    return null;
-  }
+export async function logAI(response, provider) {
+  const logger = loggers[provider];
+  if (!logger) throw new Error(`Unknown provider: ${provider}`);
+  return logger(response);
 }
 
-async function logError(error, name = "general") {
+export async function logError(error, name = "general") {
   // allow only letters, numbers, _ and - in the folder name
   const safeName = String(name).replace(/[^\w-]/g, "_");
 
@@ -68,5 +45,3 @@ async function logError(error, name = "general") {
     console.log("Could not save error log:", err.message);
   }
 }
-
-export { logAI ,logError}
