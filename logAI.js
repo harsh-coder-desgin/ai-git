@@ -45,34 +45,3 @@ export async function logError(error, name = "general") {
     console.log("Could not save error log:", err.message);
   }
 }
-
-export async function logError(error, name = "general") {
-  const safeName = String(name).replace(/[^\w-]/g, "_");
-  const folder = path.join(process.cwd(), "ailogs", safeName);
-  const errorPath = path.join(folder, "error.json");
-
-  try {
-    await fs.mkdir(folder, { recursive: true });
-
-    let errors = [];
-
-    try {
-      const data = await fs.readFile(errorPath, "utf8");
-      if (data.trim()) errors = JSON.parse(data);
-    } catch (err) {
-      if (err.code !== "ENOENT") throw err;
-    }
-
-    errors.push({
-      time: new Date().toISOString(),
-      name: error?.name,
-      status: error?.status,
-      message: error?.message ?? String(error),
-      stack: error?.stack,
-    });
-
-    await fs.writeFile(errorPath, JSON.stringify(errors, null, 2), "utf8");
-  } catch (err) {
-    console.error("Could not save error log:", err.message);
-  }
-}
