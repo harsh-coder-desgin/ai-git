@@ -1,7 +1,8 @@
 import { saveAILog } from "../usage-tracking/saveAILog.js"
 import { calculateCost } from "../usage-tracking/count_price.js"
-import totalCost from "../usage-tracking/totalCost.js"
 import { calculateSearchCost } from "../usage-tracking/count_price.js"
+import totalCost from "../usage-tracking/totalCost.js"
+import { saveUsage } from "../usage-tracking/usage.js"
 
 export async function logGemini(res, requestedModel) {
   const u = res.usage ?? res.usageMetadata ?? {};
@@ -53,7 +54,6 @@ export async function logGemini(res, requestedModel) {
     total: u.total_tokens ?? u.totalTokenCount ?? null,
   };
 
-
   const log = {
     time: new Date().toISOString(),
     id: res.id ?? res.responseId ?? null,
@@ -89,7 +89,13 @@ export async function logGemini(res, requestedModel) {
       log,
       name: options.name,
       folderName: options.folderName,
+      total_token: log.tokens.total ?? 0,
+      total_price: 0, // for now
+      model: log.model ?? "unknown",
     });
+    
+    await saveUsage(log.tokens, log, options.name);
+
   } catch (error) {
     console.error("Failed to save AI log:", error);
   }
