@@ -1,3 +1,5 @@
+import saveAILog from "../usage-tracking/saveAILog.js"
+
 export async function logGPT(res, requestedModel) {
   const u = res.usage ?? {};
   const items = res.output ?? [];
@@ -35,6 +37,17 @@ export async function logGPT(res, requestedModel) {
       .map(i => ({ name: i.name, args: i.arguments })),
     stepTypes: items.map(i => i.type),
   };
-
+     try {
+    await saveAILog({
+      log,
+      name: options.name,
+      folderName: options.folderName,
+      total_token: log.tokens.total ?? 0,
+      total_price: 0, // for now
+      model: log.model ?? "unknown",
+    });
+  } catch (error) {
+    console.error("Failed to save AI log:", error);
+  }
   return log;
 }

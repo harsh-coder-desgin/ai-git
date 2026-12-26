@@ -1,3 +1,5 @@
+import saveAILog from "../usage-tracking/saveAILog.js"
+
 export async function logGemini(res, requestedModel) {
   const u = res.usage ?? res.usageMetadata ?? {};
   const steps = res.steps ?? [];
@@ -59,6 +61,18 @@ export async function logGemini(res, requestedModel) {
     stepTypes: steps.map(s => s.type),
   };
 
+   try {
+    await saveAILog({
+      log,
+      name: options.name,
+      folderName: options.folderName,
+      total_token: log.tokens.total ?? 0,
+      total_price: 0, // for now
+      model: log.model ?? "unknown",
+    });
+  } catch (error) {
+    console.error("Failed to save AI log:", error);
+  }
   return log;
 }
 

@@ -1,3 +1,5 @@
+import saveAILog from "../usage-tracking/saveAILog.js"
+
 export async function logClaude(res, requestedModel) {
   const u = res.usage ?? {};
   const blocks = res.content ?? [];
@@ -36,6 +38,19 @@ export async function logClaude(res, requestedModel) {
       .map(b => ({ name: b.name, args: b.input })),
     stepTypes: blocks.map(b => b.type),
   };
+
+     try {
+    await saveAILog({
+      log,
+      name: options.name,
+      folderName: options.folderName,
+      total_token: log.tokens.total ?? 0,
+      total_price: 0, // for now
+      model: log.model ?? "unknown",
+    });
+  } catch (error) {
+    console.error("Failed to save AI log:", error);
+  }
 
   return log;
 }
