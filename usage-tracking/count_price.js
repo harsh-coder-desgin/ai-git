@@ -3,7 +3,7 @@ import { MODEL_PRICES } from "../models/gemini.js";
 // Calculate token cost
 function calculateCost({
   model,
-  inputTokens = 0, // total input, including cache reads and writes
+  inputTokens = 0, 
   outputTokens = 0,
   cachedTokens = 0,
   cacheWriteTokens = 0,
@@ -39,14 +39,14 @@ function calculateCost({
 function calculateSearchCost({
   model,
   searchQueries = 0,
-  groundedPrompts = 0
+  groundedPrompts = 0,
 }) {
   const price = MODEL_PRICES[model];
 
   if (!price || price.searchPer1000 == null) {
     return {
       available: false,
-      message: "Search pricing not configured"
+      message: "Search pricing not configured",
     };
   }
 
@@ -64,10 +64,10 @@ function calculateSearchCost({
     searchQueries,
     groundedPrompts,
     billableCount: count,
-    searchCost: `$${searchCost.toFixed(8)}`
+    searchCost: `$${searchCost.toFixed(8)}`,
+    searchCostValue: searchCost, 
   };
 }
-
 
 export {
   calculateCost,

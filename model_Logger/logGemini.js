@@ -1,5 +1,7 @@
 import saveAILog from "../usage-tracking/saveAILog.js"
 import { calculateCost } from "../usage-tracking/count_price.js"
+import totalCost from "../usage-tracking/totalCost.js"
+import { calculateSearchCost } from "../usage-tracking/count_price.js"
 
 export async function logGemini(res, requestedModel) {
   const u = res.usage ?? res.usageMetadata ?? {};
@@ -72,6 +74,15 @@ export async function logGemini(res, requestedModel) {
     toolCalls,
     stepTypes: steps.map(s => s.type),
   };
+  
+  const geminiSearches = searchQueries.filter(Boolean).length;
+
+  log.search_count = calculateSearchCost({
+    model: log.model,
+    searchQueries: geminiSearches,
+    groundedPrompts: geminiSearches > 0 ? 1 : 0,
+  });
+  log.total_cost = totalCost(log.price_count, log.search_count, geminiSearches);
 
    try {
     await saveAILog({

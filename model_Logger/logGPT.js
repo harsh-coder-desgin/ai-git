@@ -1,5 +1,7 @@
 import saveAILog from "../usage-tracking/saveAILog.js"
 import { calculateCost } from "../usage-tracking/count_price.js"
+import totalCost from "../usage-tracking/totalCost.js"
+import { calculateSearchCost } from "../usage-tracking/count_price.js"
 
 export async function logGPT(res, requestedModel) {
   const u = res.usage ?? {};
@@ -45,6 +47,16 @@ export async function logGPT(res, requestedModel) {
       .map(i => ({ name: i.name, args: i.arguments })),
     stepTypes: items.map(i => i.type),
   };
+
+    const openaiSearches = searches.filter(s => s.action?.type === "search").length;
+
+  log.search_count = calculateSearchCost({
+    model: log.model,
+    searchQueries: openaiSearches,
+    groundedPrompts: openaiSearches > 0 ? 1 : 0,
+  });
+  log.total_cost = totalCost(log.price_count, log.search_count, openaiSearches);
+
   try {
     await saveAILog({
       log,

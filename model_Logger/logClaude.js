@@ -1,5 +1,7 @@
 import saveAILog from "../usage-tracking/saveAILog.js"
 import { calculateCost } from "../usage-tracking/count_price.js"
+import totalCost from "../usage-tracking/totalCost.js"
+import { calculateSearchCost } from "../usage-tracking/count_price.js"
 
 export async function logClaude(res, requestedModel) {
   const u = res.usage ?? {};
@@ -49,6 +51,15 @@ export async function logClaude(res, requestedModel) {
       .map(b => ({ name: b.name, args: b.input })),
     stepTypes: blocks.map(b => b.type),
   };
+
+    const claudeSearches = u.server_tool_use?.web_search_requests ?? 0;
+
+  log.search_count = calculateSearchCost({
+    model: log.model,
+    searchQueries: claudeSearches,
+    groundedPrompts: claudeSearches > 0 ? 1 : 0,
+  });
+  log.total_cost = totalCost(log.price_count, log.search_count, claudeSearches);
 
      try {
     await saveAILog({
