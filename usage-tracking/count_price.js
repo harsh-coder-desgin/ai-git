@@ -1,4 +1,4 @@
-import { MODEL_PRICES } from "../models/gemini.js";
+import { MODEL_PRICES } from "../models/all_model.js";
 
 // Calculate token cost
 function calculateCost({
