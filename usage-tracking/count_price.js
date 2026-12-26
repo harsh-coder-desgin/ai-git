@@ -3,40 +3,35 @@ import { MODEL_PRICES } from "../models/gemini.js";
 // Calculate token cost
 function calculateCost({
   model,
-  inputTokens = 0,
+  inputTokens = 0, // total input, including cache reads and writes
   outputTokens = 0,
-  cachedTokens = 0
+  cachedTokens = 0,
+  cacheWriteTokens = 0,
 }) {
   const price = MODEL_PRICES[model];
 
   if (!price) {
-    return {
-      available: false,
-      message: "Model pricing not configured"
-    };
+    return { available: false, message: "Model pricing not configured" };
   }
 
-  const normalInputTokens = Math.max(0, inputTokens - cachedTokens);
-
-  const inputCost =
-    (normalInputTokens / 1_000_000) * price.inputPerMillion;
-
-  const cachedCost =
-    (cachedTokens / 1_000_000) * price.cachedInputPerMillion;
-
-  const outputCost =
-    (outputTokens / 1_000_000) * price.outputPerMillion;
-
-  const totalCost = inputCost + cachedCost + outputCost;
+  const normalInput = Math.max(0, inputTokens - cachedTokens - cacheWriteTokens);
+  const inputCost = (normalInput / 1_000_000) * price.inputPerMillion;
+  const cachedCost = (cachedTokens / 1_000_000) * price.cachedInputPerMillion;
+  const cacheWriteCost =
+    (cacheWriteTokens / 1_000_000) *
+    (price.cacheWritePerMillion ?? price.inputPerMillion);
+  const outputCost = (outputTokens / 1_000_000) * price.outputPerMillion;
+  const totalCost = inputCost + cachedCost + cacheWriteCost + outputCost;
 
   return {
     available: true,
     currency: "USD",
-
     inputCost: `$${inputCost.toFixed(8)}`,
     cachedCost: `$${cachedCost.toFixed(8)}`,
+    cacheWriteCost: `$${cacheWriteCost.toFixed(8)}`,
     outputCost: `$${outputCost.toFixed(8)}`,
-    totalCost: `$${totalCost.toFixed(8)}`
+    totalCost: `$${totalCost.toFixed(8)}`,
+    totalCostValue: totalCost,
   };
 }
 

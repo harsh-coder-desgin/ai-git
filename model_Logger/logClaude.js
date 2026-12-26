@@ -1,4 +1,5 @@
 import saveAILog from "../usage-tracking/saveAILog.js"
+import { calculateCost } from "../usage-tracking/count_price.js"
 
 export async function logClaude(res, requestedModel) {
   const u = res.usage ?? {};
@@ -28,6 +29,16 @@ export async function logClaude(res, requestedModel) {
       cacheWrite: u.cache_creation_input_tokens ?? null,
       total,
     },
+    price_count: calculateCost({
+      model: res.model ?? requestedModel,
+      inputTokens:
+        (u.input_tokens ?? 0) +
+        (u.cache_read_input_tokens ?? 0) +
+        (u.cache_creation_input_tokens ?? 0),
+      outputTokens: u.output_tokens ?? 0, 
+      cachedTokens: u.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
+    }),
     outputTypes: [...new Set(texts.map(b => b.type))],
     output: texts.map(b => ({ type: "text", value: b.text })),
     searchQueries: blocks

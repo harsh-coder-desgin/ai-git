@@ -1,4 +1,5 @@
 import saveAILog from "../usage-tracking/saveAILog.js"
+import { calculateCost } from "../usage-tracking/count_price.js"
 
 export async function logGemini(res, requestedModel) {
   const u = res.usage ?? res.usageMetadata ?? {};
@@ -39,20 +40,31 @@ export async function logGemini(res, requestedModel) {
       .map(p => ({ name: p.functionCall.name, args: p.functionCall.args })),
   ];
 
+   const model = res.model ?? res.modelVersion ?? requestedModel;
+
+  const tokens = {
+    input: u.total_input_tokens ?? u.promptTokenCount ?? null,
+    output: u.total_output_tokens ?? u.candidatesTokenCount ?? null,
+    thinking: u.total_thought_tokens ?? u.thoughtsTokenCount ?? null,
+    cached: u.total_cached_tokens ?? u.cachedContentTokenCount ?? null,
+    toolUse: u.total_tool_use_tokens ?? u.toolUsePromptTokenCount ?? null,
+    total: u.total_tokens ?? u.totalTokenCount ?? null,
+  };
+
+
   const log = {
     time: new Date().toISOString(),
     id: res.id ?? res.responseId ?? null,
-    model: res.model ?? res.modelVersion ?? requestedModel,
+    model,
     status: res.status ?? cands[0]?.finishReason ?? null,
     error: res.error ?? res.promptFeedback?.blockReason ?? null,
-    tokens: {
-      input: u.total_input_tokens ?? u.promptTokenCount ?? null,
-      output: u.total_output_tokens ?? u.candidatesTokenCount ?? null,
-      thinking: u.total_thought_tokens ?? u.thoughtsTokenCount ?? null,
-      cached: u.total_cached_tokens ?? u.cachedContentTokenCount ?? null,
-      toolUse: u.total_tool_use_tokens ?? u.toolUsePromptTokenCount ?? null,
-      total: u.total_tokens ?? u.totalTokenCount ?? null,
-    },
+    tokens,
+    price_count: calculateCost({
+      model,
+      inputTokens: (tokens.input ?? 0) + (tokens.toolUse ?? 0),
+      outputTokens: (tokens.output ?? 0) + (tokens.thinking ?? 0),
+      cachedTokens: tokens.cached ?? 0,
+    }),
     outputTypes: [...new Set(output.map(o => o.type))],
     output,
     searchQueries,

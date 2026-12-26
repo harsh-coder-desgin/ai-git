@@ -1,4 +1,5 @@
 import saveAILog from "../usage-tracking/saveAILog.js"
+import { calculateCost } from "../usage-tracking/count_price.js"
 
 export async function logGPT(res, requestedModel) {
   const u = res.usage ?? {};
@@ -29,6 +30,13 @@ export async function logGPT(res, requestedModel) {
       cached: u.input_tokens_details?.cached_tokens ?? null,
       total: u.total_tokens ?? null,
     },
+    price_count: calculateCost({
+      model: res.model ?? requestedModel,
+      inputTokens: u.input_tokens ?? 0,
+      outputTokens: u.output_tokens ?? 0,
+      cachedTokens: u.input_tokens_details?.cached_tokens ?? 0,
+      cacheWriteTokens: u.input_tokens_details?.cache_write_tokens ?? 0,
+    }),
     outputTypes: [...new Set(output.map(o => o.type))],
     output,
     searchQueries: searches.flatMap(s => s.action?.queries ?? s.action?.query ?? []),
@@ -37,7 +45,7 @@ export async function logGPT(res, requestedModel) {
       .map(i => ({ name: i.name, args: i.arguments })),
     stepTypes: items.map(i => i.type),
   };
-     try {
+  try {
     await saveAILog({
       log,
       name: options.name,
