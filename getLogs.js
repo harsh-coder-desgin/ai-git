@@ -111,9 +111,14 @@ function showUsage(logs) {
 }
 
 const COMMANDS = ["logs", "error", "usage"];
-let [name, command = "logs"] = process.argv.slice(2);
+const PAGE_SIZE = 10;
+const args = process.argv.slice(2);
 
-if (COMMANDS.includes(name) && process.argv.length === 3) {
+const page = /^[1-9]\d*$/.test(args.at(-1) ?? "") ? Number(args.pop()) : 1;
+
+let [name, command = "logs"] = args;
+
+if (COMMANDS.includes(name) && args.length === 1) {
   [name, command] = [undefined, name];
 }
 
@@ -125,9 +130,19 @@ try {
 
     if (!logs.length) console.log("No logs found");
     else if (command === "usage") showUsage(logs);
-    else logs.forEach(show);
+    else {
+      const pages = Math.ceil(logs.length / PAGE_SIZE);
+      const start = (page - 1) * PAGE_SIZE;
+      logs.slice(start, start + PAGE_SIZE).forEach(show);
+
+      console.log(`Page ${page} of ${pages} (${logs.length} entries)`);
+      if (page < pages) {
+        const next = [name, command, page + 1].filter(Boolean).join(" ");
+        console.log(`Next: node getLogs ${next}`);
+      }
+    }
   } else {
-    console.log("Usage: node getLogs [name] [logs|error|usage]");
+    console.log("Usage: node getLogs [name] [logs|error|usage] [page]");
   }
 } catch (error) {
   console.log(error.code === "ENOENT" ? "No ailogs folder here" : error.message);
