@@ -5,8 +5,37 @@ const clean = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const LIMITS = ["tokens", "price_count", "search_count", "total_cost"];
 const OK_STATUS = ["STOP", "completed", "requires_action"];
 
-export const contains = (...words) => (v) =>
-  typeof v === "string" && words.every((w) => clean(v).includes(clean(w)));
+export const contains = (...words) => {
+  const check = (v) => typeof v === "string" && words.every((w) => clean(v).includes(clean(w)));
+  check.label = `contains(${words.map((w) => JSON.stringify(w)).join(", ")})`;
+  return check;
+};
+
+const readable = (value) => {
+  if (typeof value === "function") return value.label ?? value.toString();
+  if (value instanceof RegExp) return String(value);
+  if (Array.isArray(value)) return value.map(readable);
+  if (!isObj(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, readable(v)]));
+};
+
+const js = (v) => {
+  if (v === undefined) return "nothing";
+  if (Array.isArray(v)) return v.length ? `[${v.map(js).join(", ")}]` : "[]";
+  if (!isObj(v)) return JSON.stringify(v);
+  const entries = Object.entries(v).map(([k, x]) => `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k)}: ${js(x)}`);
+  return entries.length ? `{ ${entries.join(", ")} }` : "{}";
+};
+
+const gotText = (result) => {
+  const failed = result.checks.filter((c) => !c.passed);
+  if (failed[0].field === "run") return `error: ${failed[0].actual}`;
+  if (failed.length === 1) {
+    const { actual } = failed[0];
+    return js(Array.isArray(actual) && actual.length === 1 ? actual[0] : actual);
+  }
+  return js(Object.fromEntries(failed.map((c) => [c.field, c.actual])));
+};
 
 function matches(actual, expected, isLimit) {
   if (typeof expected === "function") return Boolean(expected(actual));
@@ -32,7 +61,6 @@ function compare(log, expect) {
     const passed = matches(log[field], expected, LIMITS.includes(field));
     return { field, passed, expected, actual: log[field] };
   });
-
   const healthy = !log.error && (!log.status || OK_STATUS.includes(log.status));
   if (!healthy && !("error" in expect) && !("status" in expect)) {
     checks.push({ field: "status", passed: false, expected: "no error", actual: log.error ?? log.status });
@@ -40,7 +68,7 @@ function compare(log, expect) {
   return checks;
 }
 
-export const logAI = {
+export const Evals = {
   register(name, run) {
     targets.set(name, run);
   },
@@ -52,15 +80,36 @@ export const logAI = {
 
     const results = [];
     for (const { cases, expect = {} } of tests) {
-      let checks;
+      let response, checks;
       try {
         if (!Object.keys(expect).length) throw new Error("`expect` is empty");
-        checks = compare(await run(cases), expect);
+        response = await run(cases);
+        checks = compare(response, expect);
       } catch (error) {
         checks = [{ field: "run", passed: false, actual: error.message }];
       }
-      results.push({ cases, passed: checks.every((c) => c.passed), checks });
+      const passed = checks.every((c) => c.passed);
+      results.push({
+        cases,
+        passed,
+        checks,
+        ...(!passed && { expect: readable(expect), response: response ?? null }),
+      });
     }
+
+    const fail_why = results
+      .map((r, i) =>
+        r.passed
+          ? ""
+          : [
+              `❌ Case ${i + 1} was wrong, AI response:`,
+              `cases: ${js(r.cases)}`,
+              `expect: ${js(r.expect)}`,
+              `Got: ${gotText(r)}`,
+            ].join("\n")
+      )
+      .filter(Boolean)
+      .join("\n\n");
 
     const passCount = results.filter((r) => r.passed).length;
     return {
@@ -69,6 +118,7 @@ export const logAI = {
       total: results.length,
       passCount,
       failCount: results.length - passCount,
+      ...(fail_why && { fail_why }),
       results,
     };
   },
