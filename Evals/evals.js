@@ -47,7 +47,7 @@ function matches(actual, expected, isLimit) {
   if (typeof expected === "number" && isLimit) return typeof actual === "number" && actual <= expected;
   if (Array.isArray(expected)) {
     if (!Array.isArray(actual)) return false;
-    if (!expected.length) return !actual.length; 
+    if (!expected.length) return !actual.length;
     return expected.every((e) => actual.some((a) => matches(a, e, isLimit)));
   }
   if (isObj(expected)) {
@@ -112,13 +112,24 @@ export const Evals = {
       .join("\n\n");
 
     const passCount = results.filter((r) => r.passed).length;
+    const failCount = results.length - passCount;
+    const summary = [
+      `${results.length} cases:`,
+      `passed ${passCount}/${results.length}`,
+      `passed:${passCount} fail:${failCount}`,
+      `score: ${passCount}/${results.length}`,
+      fail_why,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
     return {
       name,
       passed: passCount === results.length,
       total: results.length,
       passCount,
-      failCount: results.length - passCount,
-      ...(fail_why && { fail_why }),
+      failCount,
+      summary,
       results,
     };
   },
