@@ -39,48 +39,95 @@ async function getLogs() {
   return all.sort((a, b) => ms(b) - ms(a));
 }
 
-function show({ folder, file, time, log }) {
-  console.log(color(33, `log ${log.id || "(no id)"}  [${folder}/${file}]`));
-  console.log(`Date:     ${time || "unknown"}`);
+const totalTokens = (log) =>
+  Number(log.tokens?.total ?? (log.usage ?? log.raw?.usage)?.total_tokens ?? 0);
 
-  if (file === "error.json") {
-    console.log(color(31, `Error:    ${log.message}`));
-    console.log();
-    return;
-  }
+const getPrice = (log) => {
+  const value = log.price ?? log.cost ?? log.usage?.cost;
+  return value == null ? null : Number(String(value).replace("$", ""));
+};
+const money = (n) => (n == null ? "-" : `$${Number(n.toFixed(6))}`);
 
-  const usage = log.usage ?? log.raw?.usage ?? {};
-  console.log(`Model:    ${log.model || "unknown"}`);
-  console.log(`Tokens:   ${log.tokens?.total ?? usage.total_tokens ?? 0}`);
+const clock = (value) =>
+  Date.parse(value) ? new Date(value).toLocaleTimeString("en-GB") : "-";
 
-  const steps = Array.isArray(log.behavior) ? log.behavior : log.steps ?? [];
-  const calls = [
-    ...(log.behavior?.functionCalls ?? []),
-    ...(log.behavior?.toolCalls ?? []),
-    ...steps.filter((s) => s.type === "function_call"),
-  ];
-  for (const call of calls) {
-    console.log(color(36, `Function: ${call.name ?? "(no name)"}`));
-  }
+function duration(log) {
+  const ms = Date.parse(log.time?.response) - Date.parse(log.time?.request);
+  if (Number.isFinite(ms)) return `${(ms / 1000).toFixed(1)}s`;
+  return String(log.duration ?? "-");
+}
 
-  const answer = log.finalOutput || log.output?.outputText || log.output?.text ||
-    log.behavior?.textResponses?.join(" ");
-  if (answer) console.log(color(32, `\n    ${answer}`));
+const row = (cells) => cells.map((c) => String(c).padEnd(14)).join(" ");
+
+function showError({ folder, time, log }) {
+  const err = log.error ?? log;
+  console.log(`time:    ${time || "unknown"}`);
+  console.log(`name:    ${log.name ?? err.name ?? folder}`);
+  console.log(`status:  ${log.status ?? err.status ?? err.code ?? "unknown"}`);
+  console.log(color(31, `message: ${err.message ?? "unknown"}`));
   console.log();
 }
 
-const [command = "log", name] = process.argv.slice(2);
+function show(item) {
+  if (item.file === "error.json") return showError(item);
+  const { folder, time, log } = item;
+
+  console.log(`name: ${log.name ?? folder}`);
+  console.log(`id:   ${log.id ?? "-"}`);
+  console.log(`Date: ${time || "unknown"}`);
+  console.log(color(33, row(["model", "totaltoken", "price", "request", "duration"])));
+  console.log(row([
+    log.model ?? "unknown",
+    totalTokens(log),
+    money(getPrice(log)),
+    clock(log.time?.request),
+    duration(log),
+  ]));
+
+  const answer = log.finalOutput || log.output?.outputText || log.output?.text ||
+    log.behavior?.textResponses?.join(" ");
+  console.log(color(32, `\nAI: ${answer || "-"}`));
+  console.log();
+}
+
+function showUsage(logs) {
+  const models = new Map();
+  for (const { file, log } of logs) {
+    if (file === "error.json") continue;
+    const key = log.model ?? "unknown";
+    const m = models.get(key) ?? { requests: 0, tokens: 0, price: null };
+    m.requests += 1;
+    m.tokens += totalTokens(log);
+    const price = getPrice(log);
+    if (price != null) m.price = (m.price ?? 0) + price;
+    models.set(key, m);
+  }
+  if (!models.size) return console.log("No usage found");
+
+  console.log(color(33, row(["model", "requests", "totaltoken", "price"])));
+  for (const [model, m] of models) {
+    console.log(row([model, m.requests, m.tokens, money(m.price)]));
+  }
+}
+
+const COMMANDS = ["logs", "error", "usage"];
+let [name, command = "logs"] = process.argv.slice(2);
+
+if (COMMANDS.includes(name) && process.argv.length === 3) {
+  [name, command] = [undefined, name];
+}
 
 try {
-  if (command === "log" || command === "errors") {
+  if (["logs", "error", "usage"].includes(command)) {
     let logs = await getLogs();
     if (name) logs = logs.filter((l) => l.folder === name);
-    if (command === "errors") logs = logs.filter((l) => l.file === "error.json");
+    if (command === "error") logs = logs.filter((l) => l.file === "error.json");
 
     if (!logs.length) console.log("No logs found");
-    logs.forEach(show);
+    else if (command === "usage") showUsage(logs);
+    else logs.forEach(show);
   } else {
-    console.log("Usage: node mytodo [log|errors] [folder]");
+    console.log("Usage: node getLogs [name] [logs|error|usage]");
   }
 } catch (error) {
   console.log(error.code === "ENOENT" ? "No ailogs folder here" : error.message);
