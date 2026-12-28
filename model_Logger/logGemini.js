@@ -4,7 +4,7 @@ import { calculateSearchCost } from "../usage-tracking/count_price.js"
 import totalCost from "../usage-tracking/totalCost.js"
 import { saveUsage } from "../usage-tracking/usage.js"
 
-export async function logGemini(res, requestedModel, options = {}) {
+export async function logGemini(res,options) {  
   const u = res.usage ?? res.usageMetadata ?? {};
   const steps = res.steps ?? [];
   const cands = res.candidates ?? [];
@@ -91,9 +91,6 @@ export async function logGemini(res, requestedModel, options = {}) {
       log,
       name: options.name,
       folderName: options.folderName,
-      total_token: log.tokens.total ?? 0,
-      total_price: typeof log.total_cost === "number" ? log.total_cost : 0,
-      model: log.model ?? "unknown",
     });
 
     await saveUsage(log.tokens, log, options.name);
@@ -103,3 +100,4 @@ export async function logGemini(res, requestedModel, options = {}) {
 
   return log;
 }
+

@@ -4,10 +4,10 @@ import { logGemini } from "./model_Logger/logGemini.js";
 
 const loggers = { gpt: logGPT, claude: logClaude, gemini: logGemini };
 
-export async function logAI(response, provider) {
+export async function logAI(response,provider,options) {
   const logger = loggers[provider];
   if (!logger) throw new Error(`Unknown provider: ${provider}`);
-  return logger(response);
+  return logger(response,options);
 }
 
 export async function logError(error, name = "general") {

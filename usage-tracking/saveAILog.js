@@ -4,9 +4,12 @@ import path from "node:path";
 export async function saveAILog({
   log,
   name = "generate_content",
-  folderName = "ailogs",
+  folderName,
 }) {
-  const folder = path.join(process.cwd(), folderName, name);
+  const folder = folderName
+    ? path.join(process.cwd(), folderName)
+    : path.join(process.cwd(), "ailogs", name);
+
   await fs.mkdir(folder, { recursive: true });
 
   const logPath = path.join(folder, "logs.json");
