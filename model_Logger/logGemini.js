@@ -4,7 +4,7 @@ import { calculateSearchCost } from "../usage-tracking/count_price.js"
 import totalCost from "../usage-tracking/totalCost.js"
 import { saveUsage } from "../usage-tracking/usage.js"
 
-export async function logGemini(res, requestedModel) {
+export async function logGemini(res, requestedModel, options = {}) {
   const u = res.usage ?? res.usageMetadata ?? {};
   const steps = res.steps ?? [];
   const cands = res.candidates ?? [];
@@ -43,7 +43,7 @@ export async function logGemini(res, requestedModel) {
       .map(p => ({ name: p.functionCall.name, args: p.functionCall.args })),
   ];
 
-   const model = res.model ?? res.modelVersion ?? requestedModel;
+  const model = res.model ?? res.modelVersion ?? requestedModel;
 
   const tokens = {
     input: u.total_input_tokens ?? u.promptTokenCount ?? null,
@@ -58,6 +58,8 @@ export async function logGemini(res, requestedModel) {
     time: new Date().toISOString(),
     id: res.id ?? res.responseId ?? null,
     model,
+    system_prompt: options.system_prompt ?? null,
+    user_query: options.user_query ?? null,
     status: res.status ?? cands[0]?.finishReason ?? null,
     error: res.error ?? res.promptFeedback?.blockReason ?? null,
     tokens,
@@ -74,7 +76,7 @@ export async function logGemini(res, requestedModel) {
     toolCalls,
     stepTypes: steps.map(s => s.type),
   };
-  
+
   const geminiSearches = searchQueries.filter(Boolean).length;
 
   log.search_count = calculateSearchCost({
@@ -84,21 +86,20 @@ export async function logGemini(res, requestedModel) {
   });
   log.total_cost = totalCost(log.price_count, log.search_count, geminiSearches);
 
-   try {
+  try {
     await saveAILog({
       log,
       name: options.name,
       folderName: options.folderName,
       total_token: log.tokens.total ?? 0,
-      total_price: 0, // for now
+      total_price: typeof log.total_cost === "number" ? log.total_cost : 0,
       model: log.model ?? "unknown",
     });
-    
-    await saveUsage(log.tokens, log, options.name);
 
+    await saveUsage(log.tokens, log, options.name);
   } catch (error) {
     console.error("Failed to save AI log:", error);
   }
+
   return log;
 }
-

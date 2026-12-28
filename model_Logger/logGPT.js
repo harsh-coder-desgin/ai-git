@@ -4,7 +4,7 @@ import totalCost from "../usage-tracking/totalCost.js"
 import { calculateSearchCost } from "../usage-tracking/count_price.js"
 import { saveUsage } from "../usage-tracking/usage.js"
 
-export async function logGPT(res, requestedModel) {
+export async function logGPT(res, requestedModel, options = {}) {
   const u = res.usage ?? {};
   const items = res.output ?? [];
   const parts = items.filter(i => i.type === "message").flatMap(i => i.content ?? []);
@@ -24,6 +24,8 @@ export async function logGPT(res, requestedModel) {
     provider: "openai",
     id: res.id ?? null,
     model: res.model ?? requestedModel,
+    system_prompt: options.system_prompt ?? res.instructions ?? null,
+    user_query: options.user_query ?? null,
     status: res.status ?? null,
     error: res.error ?? res.incomplete_details?.reason ?? null,
     tokens: {
@@ -31,6 +33,7 @@ export async function logGPT(res, requestedModel) {
       output: u.output_tokens ?? null,
       thinking: u.output_tokens_details?.reasoning_tokens ?? null,
       cached: u.input_tokens_details?.cached_tokens ?? null,
+      cacheWrite: u.input_tokens_details?.cache_write_tokens ?? null,
       total: u.total_tokens ?? null,
     },
     price_count: calculateCost({
@@ -49,7 +52,7 @@ export async function logGPT(res, requestedModel) {
     stepTypes: items.map(i => i.type),
   };
 
-    const openaiSearches = searches.filter(s => s.action?.type === "search").length;
+  const openaiSearches = searches.filter(s => s.action?.type === "search").length;
 
   log.search_count = calculateSearchCost({
     model: log.model,
@@ -64,14 +67,14 @@ export async function logGPT(res, requestedModel) {
       name: options.name,
       folderName: options.folderName,
       total_token: log.tokens.total ?? 0,
-      total_price: 0, // for now
+      total_price: typeof log.total_cost === "number" ? log.total_cost : 0,
       model: log.model ?? "unknown",
     });
 
     await saveUsage(log.tokens, log, options.name);
-
   } catch (error) {
     console.error("Failed to save AI log:", error);
   }
+
   return log;
 }
