@@ -93,11 +93,10 @@ export async function logGemini(res,options) {
       folderName: options.folderName,
     });
 
-    await saveUsage(log.tokens, log, options.name);
+    await saveUsage(log.tokens, log, {name:options.name,folderName:options.folderName ?? null});
   } catch (error) {
     console.error("Failed to save AI log:", error);
   }
 
   return log;
 }
-

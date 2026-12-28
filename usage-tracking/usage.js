@@ -3,27 +3,37 @@ import path from "node:path";
 
 let usageQueue = Promise.resolve();
 
-// Updates run one at a time, so parallel calls don't overwrite each other
-export function saveUsage(tokens, log, options = {}) {
-  const result = usageQueue.then(() => writeUsage(tokens, log, options));
+export async function saveUsage(tokens, log, options={}) {
+  const result = usageQueue.then(() => writeUsage(tokens, log, options.name,options.folderName));
   usageQueue = result.catch(() => {});
   return result;
 }
+
+const toPrice = (value) =>
+  String(value ?? 0)
+    .split("$")
+    .reduce((sum, part) => sum + (Number(part) || 0), 0);
+
 
 function addStats(stats, tokens, log) {
   stats.requests = (stats.requests ?? 0) + 1;
   stats.inputTokens = (stats.inputTokens ?? 0) + (tokens.input ?? 0);
   stats.outputTokens = (stats.outputTokens ?? 0) + (tokens.output ?? 0);
   stats.totalTokens = (stats.totalTokens ?? 0) + (tokens.total ?? 0);
-  stats.totalPrice = (stats.totalPrice ?? 0) + (log.total_cost ?? 0);
+  const total = toPrice(stats.totalPrice) + toPrice(log.total_cost);
+  stats.totalPrice = `$${total.toFixed(8)}`; 
 }
 
 async function writeUsage(
   tokens,
   log,
-  { name = "generate_content", folderName = "ailogs" }
+  name = "generate_content",
+  folderName
 ) {
-  const folder = path.join(process.cwd(), folderName, name);
+  const folder = folderName
+    ? path.join(process.cwd(), folderName)
+    : path.join(process.cwd(), "ailogs", name);
+
   await fs.mkdir(folder, { recursive: true });
   const usagePath = path.join(folder, "usage.json");
 
@@ -36,7 +46,6 @@ async function writeUsage(
     if (error.code !== "ENOENT") throw error;
   }
 
-  // YYYY-MM-DD in Indian time
   const day = new Date(log.time).toLocaleDateString("en-CA", {
     timeZone: "Asia/Kolkata",
   });
