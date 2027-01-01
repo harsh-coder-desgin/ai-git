@@ -1,19 +1,16 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-// usage: node getLogs.js <folder> logs [page]
 const LOG_ROOT = path.join(process.cwd(), "ailogs");
 const PAGE_SIZE = 10;
 const SKIP_FILES = ["error.json", "usage.json"];
 const color = (code, text) => `\x1b[${code}m${text}\x1b[0m`;
 
-// remove hidden terminal codes from log text
 const clean = (key, value) =>
   typeof value === "string"
     ? value.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "")
     : value;
 
-// read all AI logs inside ailogs/<name>/, in the same order as saved
 async function getLogs(name) {
   const folderPath = path.join(LOG_ROOT, name);
   const logs = [];
@@ -22,7 +19,6 @@ async function getLogs(name) {
     a.localeCompare(b, undefined, { numeric: true }));
 
   for (const file of files) {
-    // error and usage files are not AI logs
     if (!file.endsWith(".json") || SKIP_FILES.includes(file)) continue;
 
     try {
@@ -38,12 +34,10 @@ async function getLogs(name) {
   return logs;
 }
 
-// turn a string, message list or object into readable text
 function toText(value) {
   if (value == null || value === "") return "";
   if (typeof value === "string") return value;
   if (Array.isArray(value)) {
-    // for a chat history, show only the latest user message
     const users = value.filter((v) => v?.role === "user");
     if (users.length) return toText(users.at(-1));
     return value.map(toText).filter(Boolean).join(" ");
@@ -53,7 +47,6 @@ function toText(value) {
   return inner == null ? JSON.stringify(value) : toText(inner);
 }
 
-// first column is wider for long model names
 const row = (cells) =>
   cells.map((c, i) => String(c).padEnd(i ? 12 : 24)).join(" ");
 
@@ -61,7 +54,6 @@ function show({ log, source }, number, name) {
   const tokens = log.tokens?.total ??
     (log.usage ?? log.raw?.usage)?.total_tokens ?? 0;
   const price = log.price_count?.totalCost ?? log.cost ?? log.usage?.cost ?? "-";
-  // works when time is a string or { request, response }
   const sent = Date.parse(log.time?.request ?? log.time);
   const ms = Date.parse(log.time?.response) - sent;
   const request = sent ? new Date(sent).toLocaleTimeString("en-GB") : "-";
@@ -73,7 +65,6 @@ function show({ log, source }, number, name) {
   const answer = toText(log.output?.[0]?.value) || "-";
 
   console.log(color(36, `${number}. name: ${log.name ?? name}     systemprompt: version 1`));
-  // console.log(color(90, `from: ${source}`));
   console.log(`id:   ${log.id ?? "-"}`);
   console.log(color(33, row(["model", "totaltoken", "price", "request", "duration"])));
   console.log(row([log.model ?? "unknown", tokens, price, request, duration]));
